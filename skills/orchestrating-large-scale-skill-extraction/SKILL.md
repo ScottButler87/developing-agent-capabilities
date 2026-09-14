@@ -246,3 +246,34 @@ If a later retrospective, a written-up set of lessons, or a compliance
 audit trail is a plausible future need, save each audit's findings to a
 file as it comes back rather than relying on conversational memory
 staying intact and in-context indefinitely.
+
+These artifacts are for repo maintainers -- the people and agents doing
+extraction, auditing, and retrospectives -- not for whoever later loads
+the finished skill to do its actual job. Keep that boundary sharp: a
+`SKILL.md` or any reference file it points readers to is content a
+task-executing agent will actually load and act on, so nothing in that
+path should link to, `cat`, or summarize a cluster-map or audit-findings
+file -- not even to cite it as evidence a claim was checked. State the
+verified fact itself in the skill; leave the record of *how* it was
+verified in the maintainer-only artifact. A task-executing agent has no
+reason to open `docs/` (or wherever these live) at all, and a stray link
+inviting it to is scope creep the same way an audit's own verification
+step silently expanding into an unrelated check would be.
+
+Persisting a finding is not license to persist a new file every time.
+When a later pass re-audits the *same* subject a prior pass already
+covered -- a second round triggered by new evidence, a correction, a
+narrower or deeper follow-up -- update that subject's existing findings
+file in place rather than adding `-round2`/`-v2`/a new dated filename
+alongside it. `git log`/`git show` on that one file is already a
+complete, correctly-ordered, diffable record of every prior round --
+better than parallel files, which force a reader to work out supersession
+from filenames and dates themselves. Worse, a stale round left sitting in
+the tree keeps asserting whatever it originally concluded, including
+anything a later round retracted -- a future reader (human or agent) who
+opens it without also finding and reading every later round gets
+confidently wrong context, silently. Treat the working tree as the
+current understanding and git history as the record of the past, not two
+overlapping copies of both. Start a genuinely new file only when the
+scope is genuinely new -- a different subject, a different skill's
+extraction -- not for another lap on one already-covered question.
