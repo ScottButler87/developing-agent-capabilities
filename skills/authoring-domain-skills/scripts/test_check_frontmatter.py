@@ -97,6 +97,15 @@ class CheckFrontmatterTest(unittest.TestCase):
     def test_empty_description(self):
         self.assert_fails("---\nname: x\ndescription: \"\"\n---\n", "'description' is empty")
 
+    def test_whitespace_only_description(self):
+        self.assert_fails("---\nname: x\ndescription: \"   \"\n---\n", "'description' is empty")
+
+    def test_empty_name(self):
+        self.assert_fails("---\nname: \"\"\ndescription: d\n---\n", "'name' is empty")
+
+    def test_duplicate_key_beside_merge_key(self):
+        self.assert_fails("---\nname: x\ndescription: d\nbase: &b {a: 1}\nmetadata:\n  <<: *b\n  k: 2\n  k: 3\n---\n", "duplicate key 'k'")
+
     def test_duplicate_key(self):
         self.assert_fails("---\nname: x\ndescription: one\ndescription: two\n---\n", "duplicate key")
 

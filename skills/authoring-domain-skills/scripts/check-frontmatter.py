@@ -16,7 +16,7 @@ Defaults to the current directory. Exits 1 if any file fails or if no
 SKILL.md is found, 0 otherwise.
 
 Beyond strict YAML, it rejects duplicate keys (which some parsers keep
-silently) and requires `name` and a non-empty `description` as plain
+silently) and requires non-empty `name` and `description` plain
 strings. That last rule comes from the Agent Skills spec
 (https://agentskills.io/specification), not from Claude Code, which
 defaults a missing name to the directory name.
@@ -47,7 +47,7 @@ class UniqueKeyLoader(yaml.SafeLoader):
         seen = set()
         for key_node, _ in node.value:
             if key_node.tag == "tag:yaml.org,2002:merge":
-                continue  # `<<` merge keys may legitimately repeat
+                continue  # merge-key nodes have no constructor; super() resolves them
             key = self.construct_object(key_node, deep=deep)
             try:
                 hash(key)
@@ -112,8 +112,8 @@ def check(path):
             return f"missing {key!r} (required by the Agent Skills spec)"
         if not isinstance(data[key], str):
             return f"{key!r} must be a plain string, got {type(data[key]).__name__}"
-    if not data["description"].strip():
-        return "'description' is empty"
+        if not data[key].strip():
+            return f"{key!r} is empty"
     return None
 
 
