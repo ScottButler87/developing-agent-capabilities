@@ -15,8 +15,11 @@ SKILL.md files, following symlinks (each real file is checked once).
 Defaults to the current directory. Exits 1 if any file fails or if no
 SKILL.md is found, 0 otherwise.
 
-Beyond strict YAML, it requires `name` and `description` to be plain
-strings and rejects duplicate keys, which some parsers keep silently.
+Beyond strict YAML, it rejects duplicate keys (which some parsers keep
+silently) and requires `name` and a non-empty `description` as plain
+strings. That last rule comes from the Agent Skills spec
+(https://agentskills.io/specification), not from Claude Code, which
+defaults a missing name to the directory name.
 
 Requires PyYAML (`pip install pyyaml`).
 """
@@ -34,7 +37,7 @@ except ImportError:
 # --- lines, and no newline required after the closing one. CRLF is
 # already normalised by read_text().
 OPENING_RE = re.compile(r"\A---[ \t]*\n")
-FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(?:(.*?)\n)?---[ \t]*(?:\n|\Z)", re.DOTALL)
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(?:(.*?)\n)??---[ \t]*(?:\n|\Z)", re.DOTALL)
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -43,7 +46,13 @@ class UniqueKeyLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         seen = set()
         for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                continue  # `<<` merge keys may legitimately repeat
             key = self.construct_object(key_node, deep=deep)
+            try:
+                hash(key)
+            except TypeError:
+                continue  # let SafeLoader report the unhashable key
             if key in seen:
                 raise yaml.constructor.ConstructorError(
                     None, None, f"duplicate key {key!r}", key_node.start_mark)
@@ -100,9 +109,11 @@ def check(path):
         return "frontmatter is empty or not a mapping of keys to values"
     for key in ("name", "description"):
         if key not in data:
-            return f"missing {key!r}"
+            return f"missing {key!r} (required by the Agent Skills spec)"
         if not isinstance(data[key], str):
             return f"{key!r} must be a plain string, got {type(data[key]).__name__}"
+    if not data["description"].strip():
+        return "'description' is empty"
     return None
 
 

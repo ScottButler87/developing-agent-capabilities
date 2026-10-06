@@ -76,6 +76,27 @@ class CheckFrontmatterTest(unittest.TestCase):
     def test_truly_empty_frontmatter(self):
         self.assert_fails("---\n---\nbody\n", "empty or not a mapping")
 
+    def test_empty_frontmatter_with_rule_in_body(self):
+        self.assert_fails("---\n---\n# T\n\nbody\n\n---\n\nmore\n", "empty or not a mapping")
+
+    def test_rule_in_body_is_fine(self):
+        self.assert_passes(VALID + "\n---\n\nmore\n")
+
+    def test_merge_keys_allowed(self):
+        self.assert_passes("---\nname: ok\ndescription: d\nbase: &b {a: 1}\nmetadata:\n  <<: *b\n  k: 2\n---\n")
+
+    def test_unhashable_key_reported_not_crashed(self):
+        p = self.skill("s", "---\nname: x\ndescription: d\n? [1, 2]\n: v\n---\n")
+        self.skill("t", VALID)
+        r = run(self.root)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("not valid YAML", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("1/2", r.stdout)
+
+    def test_empty_description(self):
+        self.assert_fails("---\nname: x\ndescription: \"\"\n---\n", "'description' is empty")
+
     def test_duplicate_key(self):
         self.assert_fails("---\nname: x\ndescription: one\ndescription: two\n---\n", "duplicate key")
 
