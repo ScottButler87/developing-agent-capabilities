@@ -25,7 +25,8 @@ what that means.
 ## Before opening a PR
 
 - `claude plugin validate .`
-- The strict-YAML frontmatter check from `.github/workflows/ci.yml` (see
+- `python3 skills/authoring-domain-skills/scripts/check-frontmatter.py`
+  (needs PyYAML; see
   [authoring-domain-skills](skills/authoring-domain-skills/SKILL.md)'s
   "Keep frontmatter strictly valid YAML")
 - `reuse lint`

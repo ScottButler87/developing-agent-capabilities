@@ -31,30 +31,17 @@ jobs:
       - name: Install reuse and PyYAML
         run: pip install reuse pyyaml
 
-      # Strict YAML catches what Claude Code tolerates (e.g. an unquoted
-      # ": " in a description) -- see authoring-domain-skills.
-      - name: Check SKILL.md frontmatter parses as strict YAML
-        run: |
-          python3 - <<'EOF'
-          import pathlib, re, sys, yaml
-          bad = 0
-          for p in sorted(pathlib.Path(".").rglob("SKILL.md")):
-              if ".git" in p.parts:
-                  continue
-              m = re.match(r"\A---\n(.*?)\n---\n", p.read_text(encoding="utf-8"), re.S)
-              try:
-                  if not m:
-                      raise ValueError("no frontmatter")
-                  if not isinstance(yaml.safe_load(m.group(1)), dict):
-                      raise ValueError("frontmatter is not a mapping")
-              except Exception as e:
-                  print(f"{p}: {e}")
-                  bad = 1
-          sys.exit(bad)
-          EOF
-
       - name: Check REUSE compliance
         run: reuse lint
+
+      # Strict YAML catches what Claude Code tolerates (e.g. an unquoted
+      # ": " in a description) -- see authoring-domain-skills.
+      - name: Test frontmatter check
+        run: python3 -m unittest test_check_frontmatter -v
+        working-directory: skills/authoring-domain-skills/scripts
+
+      - name: Check SKILL.md frontmatter parses as strict YAML
+        run: python3 skills/authoring-domain-skills/scripts/check-frontmatter.py
 
       # This repo's own logic, not reuse's or claude's -- red-test it
       # directly rather than only exercising it against real skills.
