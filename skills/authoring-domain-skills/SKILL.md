@@ -105,9 +105,15 @@ The [agentskills.io](https://agentskills.io/specification) open standard defines
 
 If a `metadata:` field is meant to be structured/machine-checked (an ID from an external taxonomy, a version range), CI must validate it against a canonical list, or it shouldn't be a structured field at all — an unvalidated structured field is worse than prose, because it looks machine-readable and gets trusted downstream without actually being checked.
 
-## A colon-space inside `description` silently breaks the whole frontmatter
+## Keep frontmatter strictly valid YAML
 
-`description` is a long, unquoted, free-flowing YAML string, and free-flowing prose eventually contains "word: word" somewhere in the sentence — a colon immediately followed by a space. YAML reads that as a nested mapping key, not plain text, and the frontmatter fails to parse. The failure is silent at a glance: the file still opens and reads fine, but at runtime the skill loads with every frontmatter field dropped, including `name` and `license`. This isn't a one-time mistake to catch once — it's a recurring class of bug, easy to reintroduce on the very next edit to the same field (including a fix for a *different* problem in the same sentence). Run `claude plugin validate` after every edit that touches a `description` (it reports a frontmatter parse failure as an error, so `--strict` isn't needed to catch it), not just after the first draft, and prefer `--` or a rephrase over a mid-sentence colon when writing one.
+`description` is a long, unquoted, free-flowing YAML string, and free-flowing prose eventually contains "word: word" somewhere in the sentence — a colon immediately followed by a space. Strict YAML parsers reject that: a plain (unquoted) value can't contain a colon-space, and the parse fails with "mapping values are not allowed here". Claude Code currently tolerates it, loading the skill with its description intact, and `claude plugin validate` doesn't flag it. That makes it easy to miss, but a skill folder is meant to be portable to other agent platforms and tools, and one with a strict parser fails to read the frontmatter at all. It's a recurring class of bug, easy to reintroduce on the very next edit to the same field, including a fix for a *different* problem in the same sentence. Prefer `--` or a rephrase over a mid-sentence colon, or quote the whole value. After every edit to a frontmatter field, check it with a strict parser, for example with PyYAML installed:
+
+```bash
+python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]).read().split("---", 2)[1])' path/to/SKILL.md
+```
+
+Frontmatter that no parser can read, such as an unclosed quote or broken indentation, fails in Claude Code too: the skill drops out of the session's skill list entirely. `claude plugin validate` reports that as an error, but only for skills in the directory it's run against (see [structuring-domain-repos](../structuring-domain-repos/SKILL.md)'s "Let git be the version" for why a repo root with a `marketplace.json` isn't enough).
 
 ## Bundle a script only when the skill actually needs one
 

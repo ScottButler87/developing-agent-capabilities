@@ -171,18 +171,23 @@ to be worth naming explicitly.
   validation step un-piped, or capture and check `$?` immediately after
   it, before letting anything gate a commit on its result.
 - **An unquoted colon-followed-by-a-space inside a YAML frontmatter
-  string breaks the parse, and it's easy to reintroduce.** A `description:`
-  field written as free-flowing prose will eventually contain "word:
-  word" somewhere in the sentence, which YAML reads as a nested mapping
-  key rather than plain text -- the frontmatter fails to parse and the
-  skill silently loads with none of its metadata at runtime. This isn't
-  a one-time mistake to fix and forget: the same skill directory can trip
-  it more than once, including from the very fix meant to correct the
-  first occurrence. Treat every
-  frontmatter edit as a candidate for this bug, not just the first draft
-  -- `claude plugin validate` reports it as an error, but only if actually
-  run, un-piped, after *every* edit to a `description` field, not just
-  after the initial draft.
+  string breaks strict parsers, and it's easy to reintroduce.** A
+  `description:` field written as free-flowing prose will eventually
+  contain "word: word" somewhere in the sentence, which a strict YAML
+  parser reads as a nested mapping key rather than plain text, so it
+  rejects the frontmatter. Claude Code currently tolerates it and
+  `claude plugin validate` doesn't flag it, so neither will catch it for
+  you; check with a strict parser instead (see
+  [authoring-domain-skills](../authoring-domain-skills/SKILL.md)'s "Keep
+  frontmatter strictly valid YAML"). This isn't a one-time mistake to
+  fix and forget: the same skill directory can trip it more than once,
+  including from the very fix meant to correct the first occurrence.
+  Treat every frontmatter edit as a candidate for this bug, not just the
+  first draft, and run the check, un-piped, after *every* edit to a
+  `description` field. Frontmatter no parser can read (an unclosed
+  quote, broken indentation) drops the skill from Claude Code entirely;
+  `claude plugin validate` reports that as an error when run on the
+  plugin's own directory.
 - **Two skills can each check out fine individually and still
   contradict each other.** Single-skill fact-checking (is this claim
   true against the source?) doesn't catch two skills asserting
