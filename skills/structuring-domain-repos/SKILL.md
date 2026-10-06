@@ -28,7 +28,7 @@ This applies **within one domain only** — extracted or symlinked plugins are s
 
 Extraction (within one domain) needs a `dependencies` entry to resolve through a marketplace — but that marketplace doesn't need to be published. `/plugin marketplace add ./path/to/repo` works against a local, unpublished folder, enough to make a same-repo dependency resolve. Only making the repo public is the decision that needs the stop-and-ask below — adding a marketplace purely so a local dependency resolves doesn't.
 
-Leave dependency versions unconstrained (a bare plugin name) until an actual compatibility break gives a concrete reason to add a semver range and start tagging releases with `claude plugin tag`.
+Leave dependency versions unconstrained (a bare plugin name) until an actual compatibility break gives a concrete reason to add a semver range. A range resolves against `<plugin>--v<version>` git tags, which `claude plugin tag` creates from a declared `version`, so adding one is also the point where the depended-on plugin has to start declaring and bumping `version` (see "Let git be the version" below).
 
 ## Bootstrapping and growing a domain repo
 
@@ -58,10 +58,17 @@ Minimal `plugin.json`:
 {
   "name": "<domain>",
   "description": "<what this plugin's skills cover>",
-  "version": "0.1.0",
   "license": "AGPL-3.0-or-later AND CC-BY-SA-4.0"
 }
 ```
+
+### Let git be the version
+
+Leave `version` out of `plugin.json`, and out of the plugin's `marketplace.json` entry. A declared `version` pins every existing install to its cached copy until someone changes the string, however many commits land after it, so a skill added later never reaches people who installed earlier unless every change also remembers a bump. With `version` omitted from both places, a plugin in a git-hosted marketplace is versioned by commit SHA, and any merged change counts as an update ([how Claude Code computes the version](https://code.claude.com/docs/en/plugins/loading#how-claude-code-computes-the-version), [release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)). Users still pull updates themselves, with `claude plugin update` or by turning on auto-update for the marketplace, which is off by default for third-party marketplaces.
+
+The cost is validation: `claude plugin validate` warns on a missing `version`, and `--strict` turns that warning into a failure. Run plain `claude plugin validate`, locally and in CI, as [the publish docs](https://code.claude.com/docs/en/plugins/publish#prepare-your-plugin-for-release) recommend when omitting `version`. Errors, including unparseable `SKILL.md` frontmatter, still fail it; what's lost are the other warning-level checks, such as an unknown manifest field.
+
+Start declaring `version` only when something needs a version number to resolve against, such as another plugin's ranged dependency on this one, and from then on bump it on every release.
 Default license split: code under AGPL-3.0-or-later, skill/documentation prose under CC-BY-SA-4.0 — two different licenses because a domain repo genuinely holds two different kinds of contribution. AGPL's network clause matters specifically because this is tooling meant to be run by AI agents: it stops someone hosting a modified version of any bundled script or server behind a remote service (an MCP server, a bot) without sharing their changes back — note this only covers code actually licensed AGPL, not the skill content itself. CC-BY-SA's share-alike clause keeps the domain knowledge in the commons: anyone who redistributes or adapts it has to keep their version open too, the same mechanism that makes a community-PR-governed domain repo hold together as contributors join. Declared per-file with [REUSE](https://reuse.software/)'s `REUSE.toml` rather than a single blanket `LICENSE`, since a domain repo mixes both kinds of file. A domain repo meant to invite outside contribution isn't practically forkable or PR-able without a license — include one from the start.
 
 **If any subdomain will synthesize skills from a licensed third-party source** (a copyleft doc site, a wiki with its own terms — see
@@ -113,7 +120,7 @@ A marketplace entry's `name` is independent of both the directory and `plugin.js
   /plugin install <plugin-name>@<marketplace-name>
   ```
   `<marketplace-name>` is `marketplace.json`'s own `name` field, not `<owner>/<repo>` — the two commands use different identifiers on purpose. Cross-linking it from wherever the user keeps an index of domain repos is a promotion choice within this posture, not a separate posture.
-- **Community submission** — additionally submit to Anthropic's community marketplace (`platform.claude.com/plugins/submit`) once stable. Requires `claude plugin validate --strict .` to pass first; pins the plugin to a commit SHA in `anthropics/claude-plugins-community`, auto-bumped on push; install afterward with `/plugin install <plugin-name>@claude-community`.
+- **Community submission** — additionally submit to Anthropic's community marketplace (`platform.claude.com/plugins/submit`) once stable. Run `claude plugin validate --strict .` first; with `version` omitted, the missing-version warning is the one failure to expect. Pins the plugin to a commit SHA in `anthropics/claude-plugins-community`, auto-bumped on push; install afterward with `/plugin install <plugin-name>@claude-community`.
 
 ## Community-ready additions
 
@@ -123,6 +130,6 @@ A few pieces earn their cost quickly once a repo accepts outside contributions �
 - **SECURITY.md** with an explicit in-scope list (skills containing commands/scripts that could cause unintended harm, sensitive data accidentally included) and a private-reporting path — relevant given plugins execute arbitrary code.
 - **GitHub issue forms** (`.yml`, not `.md`) with closed dropdowns for category/type and `blank_issues_enabled: false`. Front-loads the taxonomy decision onto the contributor at filing time. Needs an actual GitHub repo to mean anything — add once one exists, not before.
 - **CI on every PR**: validate frontmatter, reject duplicate skill names, post a per-subdomain skill count in the job summary, and run `reuse lint` — see [licensing-new-files](../licensing-new-files/SKILL.md) for what a failure means and how to fix it. If the repo has any skill on a non-default license (see above), also run `audit-skill-licensing.py` (read-only, whole-repo by default) so a skill's frontmatter can't merge out of sync with its own `REUSE.toml` entry. Add this on the first PR accepted from anyone, not before.
-- **Version sync on release**: once versioning starts (per the deferral above), wire a release-triggered workflow that patches `version` in both `plugin.json` and `marketplace.json` from the git tag — version drift between a tag and two JSON files is a real, recurring bug once a repo has more than one plugin to keep in sync.
-- **Don't hand-maintain content that duplicates a canonical source** — a skill roster in README prose, a coverage table restating what the skills themselves already say. It drifts the moment either copy changes without the other, and generating it with a script just relocates the same problem into brittle find-and-replace logic. Point at the canonical source instead of re-summarizing it; only automate a sync, like the version-sync above, when both copies are structurally required to exist independently.
+- **One version source**: if a plugin ever starts declaring `version` (see "Let git be the version"), declare it in `plugin.json` only, never also in its `marketplace.json` entry. When both are set, `plugin.json` silently wins and `claude plugin validate` reports the mismatch.
+- **Don't hand-maintain content that duplicates a canonical source** — a skill roster in README prose, a coverage table restating what the skills themselves already say. It drifts the moment either copy changes without the other, and generating it with a script just relocates the same problem into brittle find-and-replace logic. Point at the canonical source instead of re-summarizing it; only automate a sync when both copies are structurally required to exist independently.
 - **Don't name a domain repo as if it's officially affiliated with the subject** (e.g. not `Satisfactory-Skills` reading as endorsed by the game's studio). Prefix with a handle or an explicit community marker, and put a "not affiliated with X" line in the README — trademark friction shows up exactly here.

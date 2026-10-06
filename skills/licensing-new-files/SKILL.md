@@ -74,5 +74,5 @@ Both are safe to run from multiple agents at once, including against
 different files in the same wave: each target file `sync-skill-license.py`
 writes goes through a write-temp-then-atomic-rename in its own directory,
 so a concurrent run touching a *different* file never interferes. Wire
-`audit-skill-licensing.py` into CI alongside `claude plugin validate
---strict` and `reuse lint`.
+`audit-skill-licensing.py` into CI alongside `claude plugin validate`
+and `reuse lint`.

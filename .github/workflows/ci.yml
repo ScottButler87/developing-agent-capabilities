@@ -17,8 +17,12 @@ jobs:
       - name: Install Claude Code CLI
         run: npm install -g @anthropic-ai/claude-code
 
+      # Not --strict: plugin.json omits "version" on purpose (git is the
+      # version), and --strict turns the missing-version warning into a
+      # failure. Errors, including unparseable SKILL.md frontmatter,
+      # still fail the run.
       - name: Validate plugin manifest
-        run: claude plugin validate --strict .
+        run: claude plugin validate .
 
       - uses: actions/setup-python@v7
         with:

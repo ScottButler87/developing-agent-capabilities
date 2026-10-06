@@ -180,8 +180,7 @@ to be worth naming explicitly.
   it more than once, including from the very fix meant to correct the
   first occurrence. Treat every
   frontmatter edit as a candidate for this bug, not just the first draft
-  -- a strict validator (this repo's convention is
-  `claude plugin validate --strict`) catches it, but only if actually
+  -- `claude plugin validate` reports it as an error, but only if actually
   run, un-piped, after *every* edit to a `description` field, not just
   after the initial draft.
 - **Two skills can each check out fine individually and still

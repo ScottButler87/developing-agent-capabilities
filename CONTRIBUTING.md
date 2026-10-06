@@ -24,7 +24,7 @@ what that means.
 
 ## Before opening a PR
 
-- `claude plugin validate --strict .`
+- `claude plugin validate .`
 - `reuse lint`
 - Audit the content per [authoring-domain-skills](skills/authoring-domain-skills/SKILL.md)'s
   "Audit before shipping" — the two commands above check structure and
