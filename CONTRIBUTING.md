@@ -25,9 +25,12 @@ what that means.
 ## Before opening a PR
 
 - `claude plugin validate .`
+- The strict-YAML frontmatter check from `.github/workflows/ci.yml` (see
+  [authoring-domain-skills](skills/authoring-domain-skills/SKILL.md)'s
+  "Keep frontmatter strictly valid YAML")
 - `reuse lint`
 - Audit the content per [authoring-domain-skills](skills/authoring-domain-skills/SKILL.md)'s
-  "Audit before shipping" — the two commands above check structure and
+  "Audit before shipping" — the checks above cover structure and
   licensing, not whether the skill's claims are actually true.
 
 ## Licensing your contribution

@@ -19,8 +19,8 @@ jobs:
 
       # Not --strict: plugin.json omits "version" on purpose (git is the
       # version), and --strict turns the missing-version warning into a
-      # failure. Errors, including unparseable SKILL.md frontmatter,
-      # still fail the run.
+      # failure. Frontmatter is checked separately below, because which
+      # SKILL.md files validate reads depends on layout and CLI version.
       - name: Validate plugin manifest
         run: claude plugin validate .
 
@@ -28,8 +28,30 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Install reuse
-        run: pip install reuse
+      - name: Install reuse and PyYAML
+        run: pip install reuse pyyaml
+
+      # Strict YAML catches what Claude Code tolerates (e.g. an unquoted
+      # ": " in a description) -- see authoring-domain-skills.
+      - name: Check SKILL.md frontmatter parses as strict YAML
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys, yaml
+          bad = 0
+          for p in sorted(pathlib.Path(".").rglob("SKILL.md")):
+              if ".git" in p.parts:
+                  continue
+              m = re.match(r"\A---\n(.*?)\n---\n", p.read_text(encoding="utf-8"), re.S)
+              try:
+                  if not m:
+                      raise ValueError("no frontmatter")
+                  if not isinstance(yaml.safe_load(m.group(1)), dict):
+                      raise ValueError("frontmatter is not a mapping")
+              except Exception as e:
+                  print(f"{p}: {e}")
+                  bad = 1
+          sys.exit(bad)
+          EOF
 
       - name: Check REUSE compliance
         run: reuse lint

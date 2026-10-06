@@ -175,9 +175,9 @@ to be worth naming explicitly.
   `description:` field written as free-flowing prose will eventually
   contain "word: word" somewhere in the sentence, which a strict YAML
   parser reads as a nested mapping key rather than plain text, so it
-  rejects the frontmatter. Claude Code currently tolerates it and
-  `claude plugin validate` doesn't flag it, so neither will catch it for
-  you; check with a strict parser instead (see
+  rejects the frontmatter. Claude Code loads it anyway, and whether
+  `claude plugin validate` flags it depends on the CLI version, so
+  neither is a reliable check; use a strict parser instead (see
   [authoring-domain-skills](../authoring-domain-skills/SKILL.md)'s "Keep
   frontmatter strictly valid YAML"). This isn't a one-time mistake to
   fix and forget: the same skill directory can trip it more than once,
@@ -185,9 +185,8 @@ to be worth naming explicitly.
   Treat every frontmatter edit as a candidate for this bug, not just the
   first draft, and run the check, un-piped, after *every* edit to a
   `description` field. Frontmatter no parser can read (an unclosed
-  quote, broken indentation) drops the skill from Claude Code entirely;
-  `claude plugin validate` reports that as an error when run on the
-  plugin's own directory.
+  quote, broken indentation) leaves the skill with empty metadata, so
+  Claude never invokes it on its own.
 - **Two skills can each check out fine individually and still
   contradict each other.** Single-skill fact-checking (is this claim
   true against the source?) doesn't catch two skills asserting
