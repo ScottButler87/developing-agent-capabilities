@@ -70,6 +70,21 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assert_passes('---\nname: ok\ndescription: "Does a thing: quoted"\n---\n')
 
     # Invalid forms must fail with a specific message.
+    def test_closing_with_extra_dash_is_unclosed(self):
+        self.assert_fails("---\nname: x\ndescription: d\n----\n", "isn't closed")
+
+    def test_truly_empty_frontmatter(self):
+        self.assert_fails("---\n---\nbody\n", "empty or not a mapping")
+
+    def test_duplicate_key(self):
+        self.assert_fails("---\nname: x\ndescription: one\ndescription: two\n---\n", "duplicate key")
+
+    def test_list_description(self):
+        self.assert_fails("---\nname: x\ndescription:\n  - a\n  - b\n---\n", "'description' must be a plain string")
+
+    def test_missing_description(self):
+        self.assert_fails("---\nname: x\n---\n", "missing 'description'")
+
     def test_unquoted_colon_space(self):
         self.assert_fails("---\nname: x\ndescription: Does a thing: oops\n---\n", "not valid YAML")
 
@@ -80,7 +95,7 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assert_fails("---\nname: x\ndescription: Before---after\n---\n", "'---' inside the frontmatter")
 
     def test_no_frontmatter(self):
-        self.assert_fails("# Just a heading\n", "no frontmatter block")
+        self.assert_fails("# Just a heading\n", "no frontmatter (")
 
     def test_scalar_frontmatter(self):
         self.assert_fails("---\njust a string\n---\n", "not a mapping")
@@ -103,6 +118,32 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assertIn("bad", r.stdout)
         self.assertNotIn("FAIL skills/good", r.stdout)
         self.assertIn("1/2", r.stdout)
+
+    def test_follows_symlinked_skill_directory(self):
+        target = self.root / "shared" / "real"
+        target.mkdir(parents=True)
+        (target / "SKILL.md").write_text("---\nname: x\ndescription: a: b\n---\n", encoding="utf-8")
+        plugin = self.root / "plugins" / "p" / "skills"
+        plugin.mkdir(parents=True)
+        (plugin / "linked").symlink_to(target, target_is_directory=True)
+        r = run(self.root / "plugins" / "p")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("linked", r.stdout)
+
+    def test_symlinked_file_checked_once(self):
+        good = self.skill("good", VALID)
+        other = self.root / "skills" / "alias"
+        other.mkdir()
+        (other / "SKILL.md").symlink_to(good)
+        r = run(self.root)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("1/1", r.stdout)
+
+    def test_symlink_cycle_terminates(self):
+        self.skill("good", VALID)
+        (self.root / "skills" / "good" / "loop").symlink_to(self.root, target_is_directory=True)
+        r = run(self.root)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_no_skill_files_is_an_error(self):
         r = run(self.root)

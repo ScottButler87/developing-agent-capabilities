@@ -11,9 +11,12 @@ Usage:
     check-frontmatter.py [PATH ...]
 
 Each PATH is a SKILL.md file or a directory searched recursively for
-SKILL.md files (symlinked directories aren't followed; in-repo targets
-are checked at their real path). Defaults to the current directory.
-Exits 1 if any file fails or if no SKILL.md is found, 0 otherwise.
+SKILL.md files, following symlinks (each real file is checked once).
+Defaults to the current directory. Exits 1 if any file fails or if no
+SKILL.md is found, 0 otherwise.
+
+Beyond strict YAML, it requires `name` and `description` to be plain
+strings and rejects duplicate keys, which some parsers keep silently.
 
 Requires PyYAML (`pip install pyyaml`).
 """
@@ -30,18 +33,46 @@ except ImportError:
 # Same delimiter tolerance as Claude Code: trailing spaces/tabs on the
 # --- lines, and no newline required after the closing one. CRLF is
 # already normalised by read_text().
-FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+OPENING_RE = re.compile(r"\A---[ \t]*\n")
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(?:(.*?)\n)?---[ \t]*(?:\n|\Z)", re.DOTALL)
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a key repeated within one mapping."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key {key!r}", key_node.start_mark)
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
 
 
 def find_skill_files(paths):
+    """Yield SKILL.md files under paths, following symlinks, each real file once."""
+    seen_files, seen_dirs = set(), set()
     for path in paths:
         if path.is_file():
-            yield path
-            continue
-        for root, dirs, files in os.walk(path):
-            dirs[:] = [d for d in dirs if d != ".git"]
-            if "SKILL.md" in files:
-                yield Path(root) / "SKILL.md"
+            candidates = [path]
+        else:
+            candidates = []
+            for root, dirs, files in os.walk(path, followlinks=True):
+                real = os.path.realpath(root)
+                if real in seen_dirs:  # symlink cycle or already walked
+                    dirs[:] = []
+                    continue
+                seen_dirs.add(real)
+                dirs[:] = [d for d in dirs if d != ".git"]
+                if "SKILL.md" in files:
+                    candidates.append(Path(root) / "SKILL.md")
+        for c in candidates:
+            real = os.path.realpath(c)
+            if real not in seen_files:
+                seen_files.add(real)
+                yield c
 
 
 def check(path):
@@ -52,18 +83,26 @@ def check(path):
         return f"can't read as UTF-8: {e}"
     if text.startswith("﻿"):
         return "starts with a UTF-8 byte-order mark; remove it (some Claude Code versions then miss the frontmatter)"
+    if not OPENING_RE.match(text):
+        return "no frontmatter (the file must start with a line that is exactly ---)"
     m = FRONTMATTER_RE.match(text)
     if not m:
-        return "no frontmatter block (expected the file to start with a --- line and close with another)"
-    block = m.group(1)
+        return "frontmatter isn't closed by a line that is exactly --- (trailing spaces allowed)"
+    block = m.group(1) or ""
     if "---" in block:
-        return "contains '---' inside the frontmatter; Claude Code ends the frontmatter at the first '---', truncating it"
+        return ("contains '---' inside the frontmatter; Claude Code ends the frontmatter "
+                "at the first '---', dropping everything after it")
     try:
-        data = yaml.safe_load(block)
+        data = yaml.load(block, Loader=UniqueKeyLoader)
     except yaml.YAMLError as e:
-        return "not valid YAML: " + " ".join(str(e).split())
+        return "not valid YAML (per PyYAML): " + " ".join(str(e).split())
     if not isinstance(data, dict):
-        return "frontmatter is not a mapping of keys to values"
+        return "frontmatter is empty or not a mapping of keys to values"
+    for key in ("name", "description"):
+        if key not in data:
+            return f"missing {key!r}"
+        if not isinstance(data[key], str):
+            return f"{key!r} must be a plain string, got {type(data[key]).__name__}"
     return None
 
 
