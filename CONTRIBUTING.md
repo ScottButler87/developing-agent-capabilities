@@ -5,6 +5,9 @@ domain repo built on this system — another repo's CONTRIBUTING.md can
 point here for these rather than repeating them, and only needs to state
 what's specific to its own domain.
 
+Collaborators with push access commit directly instead of opening a PR;
+see [AGENTS.md](AGENTS.md).
+
 This particular repo is itself single-subdomain — see
 [structuring-domain-repos](skills/structuring-domain-repos/SKILL.md) for
 what that means.
