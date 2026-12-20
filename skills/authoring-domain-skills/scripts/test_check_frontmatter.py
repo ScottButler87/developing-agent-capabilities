@@ -6,6 +6,7 @@ files and asserts on exit code and output.
 
 Run with: python3 -m unittest test_check_frontmatter -v
 """
+import os
 import subprocess
 import sys
 import tempfile
@@ -18,10 +19,25 @@ VALID = "---\nname: ok\ndescription: Does a thing -- with a dash\n---\nbody\n"
 
 
 def run(*args, cwd=None, env=None):
+    # The script prints UTF-8 whatever the platform's default encoding.
+    env = {**(os.environ if env is None else env), "PYTHONIOENCODING": "utf-8"}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *[str(a) for a in args]],
-        cwd=cwd, capture_output=True, text=True, env=env,
+        cwd=cwd, capture_output=True, text=True, encoding="utf-8", env=env,
     )
+
+
+def _can_symlink() -> bool:
+    """False on Windows without Developer Mode or admin rights (WinError 1314)."""
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            (Path(d) / "link").symlink_to(d, target_is_directory=True)
+        except OSError:
+            return False
+    return True
+
+
+needs_symlinks = unittest.skipUnless(_can_symlink(), "this platform or user can't create symlinks")
 
 
 class CheckFrontmatterTest(unittest.TestCase):
@@ -149,6 +165,7 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assertNotIn("FAIL skills/good", r.stdout)
         self.assertIn("1/2", r.stdout)
 
+    @needs_symlinks
     def test_follows_symlinked_skill_directory(self):
         target = self.root / "shared" / "real"
         target.mkdir(parents=True)
@@ -160,6 +177,7 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("linked", r.stdout)
 
+    @needs_symlinks
     def test_symlinked_file_checked_once(self):
         good = self.skill("good", VALID)
         other = self.root / "skills" / "alias"
@@ -169,6 +187,7 @@ class CheckFrontmatterTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("1/1", r.stdout)
 
+    @needs_symlinks
     def test_symlink_cycle_terminates(self):
         self.skill("good", VALID)
         (self.root / "skills" / "good" / "loop").symlink_to(self.root, target_is_directory=True)
@@ -187,7 +206,8 @@ class CheckFrontmatterTest(unittest.TestCase):
 
     def test_python_optimize_still_checks(self):
         p = self.skill("s", "---\nname: x\ndescription: a: b\n---\n")
-        r = subprocess.run([sys.executable, "-O", str(SCRIPT), str(p)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-O", str(SCRIPT), str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
 

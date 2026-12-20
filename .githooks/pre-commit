@@ -1,0 +1,25 @@
+#!/bin/sh
+# Check exactly what is being committed: the staged snapshot, exported to a
+# temporary directory, not the working tree. Enabled per clone by
+# scripts/setup.sh (git config core.hooksPath .githooks).
+set -eu
+# The first interpreter that actually runs: on Windows "python3" can be the
+# Microsoft Store stub, and the py launcher may be all there is.
+py=
+for candidate in python3 python py; do
+    if "$candidate" -c '' >/dev/null 2>&1; then
+        py=$candidate
+        break
+    fi
+done
+if [ -z "$py" ]; then
+    echo "pre-commit: no Python interpreter found (tried python3, python, py)" >&2
+    exit 1
+fi
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+if ! "$py" "$snapshot/scripts/check_encoding.py" "$snapshot"; then
+    echo "pre-commit: fix the calls above, or override with --no-verify." >&2
+    exit 1
+fi

@@ -32,8 +32,12 @@ def find_repo_root(start: Path) -> Path:
 
 
 def _run_reuse(args: list[str], repo_root: Path) -> subprocess.CompletedProcess:
+    # reuse is Python too: have it write UTF-8 whatever the platform's default
+    # (cp1252 on Windows), and decode it as such.
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     try:
-        return subprocess.run(["reuse", *args], cwd=repo_root, capture_output=True, text=True)
+        return subprocess.run(["reuse", *args], cwd=repo_root, capture_output=True, text=True,
+                              encoding="utf-8", env=env)
     except FileNotFoundError:
         raise SystemExit("error: `reuse` CLI not found on PATH -- install it first (pip install reuse)")
 
@@ -50,9 +54,10 @@ def get_license_map(repo_root: Path) -> dict[str, str]:
     current_file = None
     for line in result.stdout.splitlines():
         if line.startswith("FileName:"):
-            current_file = line[len("FileName:") :].strip()
-            if current_file.startswith("./"):
-                current_file = current_file[2:]
+            # "./skills/foo/SKILL.md"; on Windows "./skills\foo\SKILL.md".
+            # Path() drops the "./" and, on Windows only, reads "\" as a
+            # separator, so the key matches the as_posix() lookups below.
+            current_file = Path(line[len("FileName:") :].strip()).as_posix()
         elif line.startswith("LicenseConcluded:") and current_file:
             licenses[current_file] = line[len("LicenseConcluded:") :].strip()
             current_file = None
@@ -89,7 +94,9 @@ def lint_files(paths: list[Path], repo_root: Path) -> dict[str, str]:
         abs_str = str(p.resolve())
         matches = [line.strip() for line in output.splitlines() if line.startswith(abs_str)]
         if matches:
-            reasons = "; ".join(line.split(":", 1)[1].strip() for line in matches)
+            # Strip the path itself rather than splitting at the first ":",
+            # which on Windows is the drive letter's.
+            reasons = "; ".join(line[len(abs_str) :].lstrip(":").strip() for line in matches)
             try:
                 key = p.resolve().relative_to(repo_root).as_posix()
             except ValueError:
@@ -119,7 +126,11 @@ def sync_one(path: Path, license_map: dict[str, str], repo_root: Path, check_onl
     if not license_expr or license_expr in ("NOASSERTION", "NONE"):
         return f"SKIP {rel}: reuse reports no concluded license -- check REUSE.toml coverage", True
 
-    text = path.read_text()
+    # Normalise line endings for the frontmatter regex, and write back in the
+    # file's own style so a sync never rewrites every line of a CRLF checkout.
+    raw = path.read_bytes().decode("utf-8")
+    newline = "\r\n" if "\r\n" in raw else "\n"
+    text = raw.replace("\r\n", "\n")
     new_text, err = compute_new_text(text, license_expr)
     if err:
         return f"SKIP {rel}: {err}", True
@@ -131,7 +142,7 @@ def sync_one(path: Path, license_map: dict[str, str], repo_root: Path, check_onl
 
     fd, tmp_path = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as f:
             f.write(new_text)
         os.replace(tmp_path, path)
     except Exception:

@@ -15,6 +15,7 @@ possible) gets its own tests per script.
 
 Run with: python3 -m unittest test_license_scripts -v
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -24,20 +25,22 @@ from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).parent
 SYNC_SCRIPT = SCRIPTS_DIR / "sync-skill-license.py"
+# The scripts print UTF-8 whatever the platform's default encoding.
+CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 AUDIT_SCRIPT = SCRIPTS_DIR / "audit-skill-licensing.py"
 
 
 def run_sync(*args, cwd=None):
     return subprocess.run(
         [sys.executable, str(SYNC_SCRIPT), *[str(a) for a in args]],
-        cwd=cwd, capture_output=True, text=True,
+        cwd=cwd, capture_output=True, text=True, encoding="utf-8", env=CHILD_ENV,
     )
 
 
 def run_audit(*args, cwd=None):
     return subprocess.run(
         [sys.executable, str(AUDIT_SCRIPT), *[str(a) for a in args]],
-        cwd=cwd, capture_output=True, text=True,
+        cwd=cwd, capture_output=True, text=True, encoding="utf-8", env=CHILD_ENV,
     )
 
 
@@ -51,21 +54,21 @@ class FixtureRepo:
 
     def __init__(self, reuse_toml: str, licenses: tuple[str, ...] = ()):
         self.root = Path(tempfile.mkdtemp(prefix="skill-license-test-"))
-        (self.root / "REUSE.toml").write_text(reuse_toml)
+        (self.root / "REUSE.toml").write_text(reuse_toml, encoding="utf-8")
         if licenses:
             licenses_dir = self.root / "LICENSES"
             licenses_dir.mkdir()
             for lic in licenses:
-                (licenses_dir / f"{lic}.txt").write_text("placeholder license text\n")
+                (licenses_dir / f"{lic}.txt").write_text("placeholder license text\n", encoding="utf-8")
 
     def write_skill(self, rel_path: str, content: str) -> Path:
         p = self.root / rel_path
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content)
+        p.write_text(content, encoding="utf-8")
         return p
 
     def read(self, rel_path: str) -> str:
-        return (self.root / rel_path).read_text()
+        return (self.root / rel_path).read_text(encoding="utf-8")
 
     def cleanup(self):
         shutil.rmtree(self.root, ignore_errors=True)
@@ -123,11 +126,11 @@ class SharedCheckingLogicTests(unittest.TestCase):
 
     def test_check_mode_reports_drift_but_never_writes(self):
         skill = self.repo.write_skill("skills/foo/SKILL.md", VALID_SKILL.format(license="MIT-wrong"))
-        original = skill.read_text()
+        original = skill.read_text(encoding="utf-8")
         result = run_sync("--check", skill)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("DRIFT", result.stdout)
-        self.assertEqual(skill.read_text(), original, "check mode must never modify the file")
+        self.assertEqual(skill.read_text(encoding="utf-8"), original, "check mode must never modify the file")
 
     def test_combined_license_expression_is_written_in_full(self):
         repo = FixtureRepo(COMBINED_REUSE_TOML, licenses=("CC-BY-SA-4.0", "GPL-3.0-or-later"))
@@ -161,7 +164,7 @@ class SharedCheckingLogicTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("SKIP", result.stdout)
         self.assertIn("reuse lint-file failed", result.stdout)
-        self.assertEqual(skill.read_text(), VALID_SKILL.format(license="CC-BY-SA-4.0"))
+        self.assertEqual(skill.read_text(encoding="utf-8"), VALID_SKILL.format(license="CC-BY-SA-4.0"))
 
     def test_missing_license_text_is_caught_even_though_spdx_still_concludes_a_license(self):
         # reuse spdx alone would happily conclude CC-BY-SA-4.0 here (it
@@ -175,7 +178,7 @@ class SharedCheckingLogicTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("SKIP", result.stdout)
         self.assertIn("reuse lint-file failed", result.stdout)
-        self.assertEqual(skill.read_text(), original, "must not sync a license whose text file doesn't exist")
+        self.assertEqual(skill.read_text(encoding="utf-8"), original, "must not sync a license whose text file doesn't exist")
 
     def test_quoted_value_is_treated_as_different_from_unquoted(self):
         # Documents actual behavior: the comparison is a raw string match,
@@ -228,10 +231,24 @@ class SharedCheckingLogicTests(unittest.TestCase):
         orphan_dir = Path(tempfile.mkdtemp(prefix="no-reuse-toml-"))
         self.addCleanup(lambda: shutil.rmtree(orphan_dir, ignore_errors=True))
         skill = orphan_dir / "SKILL.md"
-        skill.write_text(VALID_SKILL.format(license="CC-BY-SA-4.0"))
+        skill.write_text(VALID_SKILL.format(license="CC-BY-SA-4.0"), encoding="utf-8")
         result = run_sync(skill)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no REUSE.toml found", result.stdout + result.stderr)
+
+    def test_write_keeps_the_files_own_line_endings_and_utf8(self):
+        # A Windows checkout (core.autocrlf) has CRLF files; a sync must not
+        # turn every line into a change, nor mangle non-ASCII text.
+        for eol in ("\r\n", "\n"):
+            with self.subTest(eol=repr(eol)):
+                skill = self.repo.root / "skills/foo/SKILL.md"
+                skill.parent.mkdir(parents=True, exist_ok=True)
+                content = VALID_SKILL.format(license="wrong") + "caf\u00e9 \u221e\n"
+                skill.write_bytes(content.replace("\n", eol).encode("utf-8"))
+                result = run_sync(skill)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                want = content.replace("license: wrong", "license: CC-BY-SA-4.0")
+                self.assertEqual(skill.read_bytes(), want.replace("\n", eol).encode("utf-8"))
 
     def test_successful_write_leaves_no_tmp_file_behind(self):
         skill = self.repo.write_skill("skills/foo/SKILL.md", VALID_SKILL.format(license="wrong"))
@@ -297,11 +314,11 @@ class AuditSkillLicensingCliTests(unittest.TestCase):
 
     def test_never_writes_even_though_there_is_no_check_flag_to_forget(self):
         skill = self.repo.write_skill("skills/foo/SKILL.md", VALID_SKILL.format(license="wrong"))
-        original = skill.read_text()
+        original = skill.read_text(encoding="utf-8")
         result = run_audit(cwd=self.repo.root)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("DRIFT", result.stdout)
-        self.assertEqual(skill.read_text(), original, "audit must never write, with or without a flag")
+        self.assertEqual(skill.read_text(encoding="utf-8"), original, "audit must never write, with or without a flag")
 
     def test_explicit_files_scope_to_just_those_not_the_whole_repo(self):
         clean = self.repo.write_skill("skills/clean/SKILL.md", VALID_SKILL.format(license="CC-BY-SA-4.0"))
