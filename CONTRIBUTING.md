@@ -24,6 +24,13 @@ what that means.
 
 ## Before opening a PR
 
+Run `scripts/setup.sh` once per clone (from Git Bash on Windows): it
+enables the pre-commit hook in `.githooks/`, which refuses Python that
+opens a text file, or decodes a subprocess's output, without naming its
+encoding (`scripts/check_encoding.py`; CI runs it too). The default is
+UTF-8 on Linux and macOS but cp1252 on Windows, so the mistake is
+invisible where it is usually made.
+
 - `claude plugin validate .`
 - `python3 skills/authoring-domain-skills/scripts/check-frontmatter.py`
   (needs PyYAML; see

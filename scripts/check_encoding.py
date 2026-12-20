@@ -3,10 +3,10 @@
 encoding.
 
 Python opens text files in the locale's encoding unless told otherwise:
-UTF-8 on Linux and macOS, cp1252 on most Windows installs. Wiki data and
-filters carry characters such as "∞" that cp1252 can't hold, so a script
-that works on one machine produces mojibake or crashes on another, and the
-tests only show it on Windows. Every open() in text mode, every
+UTF-8 on Linux and macOS, cp1252 on most Windows installs. Skill files
+and their frontmatter can carry characters that cp1252 can't hold (or
+decodes differently), so a script that works on one machine produces
+mojibake or crashes on another, and the tests only show it on Windows. Every open() in text mode, every
 Path.read_text()/write_text(), and every subprocess call that decodes
 the child's output (text=True or universal_newlines=True) must therefore
 name its encoding. Pass encoding="utf-8", or encoding="locale" where the

@@ -43,6 +43,13 @@ jobs:
       - name: Check SKILL.md frontmatter parses as strict YAML
         run: python3 skills/authoring-domain-skills/scripts/check-frontmatter.py
 
+      # Python's default text encoding is cp1252 on Windows; the pre-commit
+      # hook runs this too, but only where scripts/setup.sh enabled it.
+      - name: Check every text-file and subprocess access names its encoding
+        run: |
+          python3 -m unittest discover -s scripts -v
+          python3 scripts/check_encoding.py
+
       # This repo's own logic, not reuse's or claude's -- red-test it
       # directly rather than only exercising it against real skills.
       - name: Test license scripts

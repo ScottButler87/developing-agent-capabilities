@@ -21,6 +21,6 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # (any file type inside is tooling by virtue of location); extension-based
 # only for languages that are never used to encode plain data/content.
 [[annotations]]
-path = ["scripts/**", ".github/**", "**.py", "**.sh", "**.js", "**.ts"]
+path = ["scripts/**", ".github/**", ".githooks/**", "**.py", "**.sh", "**.js", "**.ts"]
 SPDX-FileCopyrightText = "2026 Scott <scottbutler87@gmail.com>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
