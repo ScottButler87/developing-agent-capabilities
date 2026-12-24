@@ -19,7 +19,8 @@ catalogue of what to look for.
 
 The full set [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on
 every push, from the repo root. They need PyYAML and `reuse`
-(`pip install pyyaml reuse`) and the Claude Code CLI:
+(`pip install pyyaml "reuse[charset-normalizer]"`; plain `reuse` crashes on
+Windows) and the Claude Code CLI:
 
 ```
 claude plugin validate .
