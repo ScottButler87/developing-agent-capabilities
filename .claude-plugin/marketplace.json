@@ -1,0 +1,10 @@
+{
+  "name": "developing-agent-capabilities",
+  "description": "Conventions for organizing agent capabilities into git repos. Lists this repo's one plugin, so a project can load it from a local clone.",
+  "owner": {
+    "name": "Scott"
+  },
+  "plugins": [
+    { "name": "developing-agent-capabilities", "source": "./" }
+  ]
+}

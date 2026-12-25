@@ -106,7 +106,7 @@ A marketplace entry's `name` is independent of both the directory and `plugin.js
 
 `marketplace.json` is a hard prerequisite for `/plugin marketplace add <owner>/<repo>` — without it, a user has to clone the repo or use `--plugin-dir` no matter how they found it. So any public posture ships `marketplace.json`; the postures differ only in how actively the repo is promoted:
 
-- **Deferred** — private, or not yet meant for anyone else. No `marketplace.json`. Still fully usable by the maintainer via a skills-directory symlink (persistent, no marketplace) or `--plugin-dir` (one-off) — see the README. Fits a personal or meta-scoped repo.
+- **Deferred** — private, or not yet meant for anyone else. No `marketplace.json` unless something structural needs one: several plugins, or a project that loads the plugin from a local clone. Still fully usable by the maintainer via a skills-directory symlink (persistent, no marketplace) or `--plugin-dir` (one-off) — see the README. Fits a personal or meta-scoped repo.
 - **Published** — public, `marketplace.json` present, install commands documented:
   ```
   /plugin marketplace add <owner>/<repo>
