@@ -39,7 +39,7 @@ def _run_reuse(args: list[str], repo_root: Path) -> subprocess.CompletedProcess:
         return subprocess.run(["reuse", *args], cwd=repo_root, capture_output=True, text=True,
                               encoding="utf-8", env=env)
     except FileNotFoundError:
-        raise SystemExit("error: `reuse` CLI not found on PATH -- install it first (pip install reuse)")
+        raise SystemExit("error: `reuse` CLI not found on PATH -- install it first (pip install \"reuse[charset-normalizer]\")")
 
 
 def get_license_map(repo_root: Path) -> dict[str, str]:
